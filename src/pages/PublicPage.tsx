@@ -61,6 +61,7 @@ export function PublicPage({ publicId }: { publicId: string }) {
             <PublicationRenderer
               title={state.publication.title}
               description={state.publication.description}
+              templateId={state.publication.templateId}
               blocks={state.blocks}
               zipUrlFor={(blockId) => `/api/public/${encodeURIComponent(publicId)}/blocks/${encodeURIComponent(blockId)}/zip`}
             />
