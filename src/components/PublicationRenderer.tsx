@@ -253,13 +253,14 @@ export interface RendererProps {
   /** In editor preview, show placeholders for empty media blocks. */
   showEmpty?: boolean;
   hideHeader?: boolean;
+  templateId?: string | null;
 }
 
 /** The single renderer shared by the public page and the editor preview. */
-export function PublicationRenderer({ title, description, blocks, zipUrlFor, showEmpty, hideHeader }: RendererProps) {
+export function PublicationRenderer({ title, description, blocks, zipUrlFor, showEmpty, hideHeader, templateId }: RendererProps) {
   const sorted = [...blocks].sort((a, b) => a.position - b.position);
   return (
-    <article>
+    <article className={templateId && templateId !== 'blank' ? 'snaptav-template snaptav-template-' + templateId : undefined} data-template={templateId ?? 'blank'}>
       {!hideHeader && (
         <header className="mb-6">
           <h1 className="text-3xl font-bold leading-tight text-neutral-900 dark:text-white sm:text-4xl">
