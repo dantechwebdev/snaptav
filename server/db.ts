@@ -11,8 +11,9 @@ CREATE TABLE IF NOT EXISTS publications (
   id UUID PRIMARY KEY, owner_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   public_id TEXT UNIQUE, title TEXT NOT NULL DEFAULT '', description TEXT,
   status TEXT NOT NULL DEFAULT 'draft', lifespan TEXT, expires_at TIMESTAMPTZ,
-  published_at TIMESTAMPTZ, version INT NOT NULL DEFAULT 1,
+  published_at TIMESTAMPTZ, template_id TEXT NOT NULL DEFAULT 'blank', version INT NOT NULL DEFAULT 1,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+ALTER TABLE publications ADD COLUMN IF NOT EXISTS template_id TEXT NOT NULL DEFAULT 'blank';
 CREATE INDEX IF NOT EXISTS publications_owner_idx ON publications(owner_id, updated_at DESC);
 CREATE TABLE IF NOT EXISTS blocks (
   id TEXT NOT NULL, publication_id UUID NOT NULL REFERENCES publications(id) ON DELETE CASCADE,
@@ -34,7 +35,7 @@ CREATE TABLE IF NOT EXISTS password_resets (
 const iso = (v: any): string | null => (v ? new Date(v).toISOString() : null);
 const mapUser = (r: any): User => ({ id: r.id, email: r.email, name: r.name, passwordHash: r.password_hash, createdAt: iso(r.created_at)! });
 const mapPub = (r: any): Publication => ({
-  id: r.id, ownerId: r.owner_id, publicId: r.public_id, title: r.title, description: r.description,
+  id: r.id, ownerId: r.owner_id, publicId: r.public_id, title: r.title, description: r.description, templateId: r.template_id ?? 'blank',
   status: r.status, lifespan: r.lifespan, expiresAt: iso(r.expires_at), publishedAt: iso(r.published_at),
   version: r.version, createdAt: iso(r.created_at)!, updatedAt: iso(r.updated_at)!,
 });
@@ -77,9 +78,9 @@ export class PgStore implements Store {
     return r.rows[0] ? mapUser(r.rows[0]) : null;
   }
   async createPublication(p: Publication) {
-    await this.q(`INSERT INTO publications(id,owner_id,public_id,title,description,status,lifespan,expires_at,published_at,version,created_at,updated_at)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-      [p.id, p.ownerId, p.publicId, p.title, p.description, p.status, p.lifespan, p.expiresAt, p.publishedAt, p.version, p.createdAt, p.updatedAt]);
+    await this.q(`INSERT INTO publications(id,owner_id,public_id,title,description,status,lifespan,expires_at,published_at,template_id,version,created_at,updated_at)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+      [p.id, p.ownerId, p.publicId, p.title, p.description, p.status, p.lifespan, p.expiresAt, p.publishedAt, p.templateId ?? 'blank', p.version, p.createdAt, p.updatedAt]);
   }
   async listPublications(ownerId: string) {
     const r = await this.q("SELECT * FROM publications WHERE owner_id=$1 AND status<>'deleted' ORDER BY updated_at DESC", [ownerId]);
@@ -103,7 +104,7 @@ export class PgStore implements Store {
       WHERE p.owner_id=$1 AND p.id<>$2 AND p.status<>'deleted'`, [ownerId, excludeId]);
     return r.rows.map(mapBlock);
   }
-  async replacePublication(ownerId: string, id: string, data: { title: string; description: string | null; blocks: Block[]; version: number }): Promise<ReplaceResult> {
+  async replacePublication(ownerId: string, id: string, data: { title: string; description: string | null; templateId?: string | null; blocks: Block[]; version: number }): Promise<ReplaceResult> {
     await this.ensureSchema();
     const client = await this.pool.connect();
     try {
@@ -114,8 +115,8 @@ export class PgStore implements Store {
       if (row.status === 'revoked') { await client.query('ROLLBACK'); return { kind: 'gone' }; }
       if (row.version !== data.version) { await client.query('ROLLBACK'); return { kind: 'conflict', currentVersion: row.version }; }
       const upd = await client.query(
-        'UPDATE publications SET title=$1, description=$2, version=version+1, updated_at=now() WHERE id=$3 RETURNING *',
-        [data.title, data.description, id]);
+        'UPDATE publications SET title=$1, description=$2, template_id=$3, version=version+1, updated_at=now() WHERE id=$4 RETURNING *',
+        [data.title, data.description, data.templateId ?? 'blank', id]);
       await client.query('DELETE FROM blocks WHERE publication_id=$1', [id]);
       for (const b of data.blocks) {
         await client.query('INSERT INTO blocks(id,publication_id,type,position,content) VALUES($1,$2,$3,$4,$5)',
