@@ -11,6 +11,9 @@ images, a whole gallery as ZIP, audio, video).
 
 ## Features
 
+- **Template starts** — optional starter compositions for professional CVs, modern profiles, editorial articles, project showcases and event invitations. Templates seed normal editable text/image blocks, so creators can add any of the four content types, reorder, replace or remove sections, and publish through the existing publication pipeline.
+- **Recipient print / PDF** — public pages include a print action that opens the browser print dialog; recipients can choose “Save as PDF”. Print styles hide creator-facing controls and page chrome, preserve content hierarchy and avoid unnecessary dark backgrounds.
+
 - **Editor** — title, bordered *+ Add content*, Preview, Appearance
   (System/Light/Dark, persisted locally, never forced on recipients), Publish.
   Every block supports edit, reorder (drag + accessible up/down), duplicate,
