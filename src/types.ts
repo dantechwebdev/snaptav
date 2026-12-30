@@ -2,6 +2,8 @@ export interface User { id: string; email: string; name?: string | null }
 
 export type Lifespan = '1h' | '24h' | '3d' | '7d' | '30d' | 'permanent';
 export type BlockType = 'text' | 'image' | 'audio' | 'video';
+export const TEMPLATE_IDS = ['blank', 'cv-professional', 'cv-modern', 'article', 'project-showcase', 'event-invitation'] as const;
+export type TemplateId = (typeof TEMPLATE_IDS)[number];
 export type Align = 'left' | 'center' | 'right';
 
 export interface Span {
@@ -31,6 +33,8 @@ export interface ImageItem {
 }
 export interface ImageContent {
   layout: 'grid' | 'carousel' | 'stack';
+  /** 'profile' renders a single centred portrait without download chrome (CV templates). */
+  role?: 'profile';
   images: ImageItem[];
 }
 
@@ -66,7 +70,7 @@ export interface Block {
 }
 
 export interface Publication {
-  templateId?: string | null;
+  templateId?: TemplateId | null;
   id: string;
   title: string;
   description?: string | null;
@@ -82,7 +86,7 @@ export interface Publication {
 }
 
 export interface PublicPublication {
-  templateId?: string | null;
+  templateId?: TemplateId | null;
   title: string;
   description?: string | null;
   publishedAt?: string | null;

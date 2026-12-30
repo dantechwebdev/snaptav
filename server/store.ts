@@ -1,9 +1,9 @@
-import type { Block, Category, Lifespan, MediaKind, PubStatus } from './logic.js';
+import type { Block, Category, Lifespan, MediaKind, PubStatus, TemplateId } from './logic.js';
 
 export interface User { id: string; email: string; name: string | null; passwordHash: string; createdAt: string }
 export interface Publication {
   id: string; ownerId: string; publicId: string | null; title: string; description: string | null;
-  templateId?: string | null;
+  templateId?: TemplateId | null;
   status: PubStatus; lifespan: Lifespan | null; expiresAt: string | null; publishedAt: string | null;
   version: number; createdAt: string; updatedAt: string;
 }
@@ -30,7 +30,7 @@ export interface Store {
   getBlocks(publicationId: string): Promise<Block[]>;
   /** All blocks of owner's other (non-deleted) publications — for shared-asset checks on delete. */
   getOtherBlocks(ownerId: string, excludePublicationId: string): Promise<Block[]>;
-  replacePublication(ownerId: string, id: string, data: { title: string; description: string | null; templateId?: string | null; blocks: Block[]; version: number }): Promise<ReplaceResult>;
+  replacePublication(ownerId: string, id: string, data: { title: string; description: string | null; templateId?: TemplateId | null; blocks: Block[]; version: number }): Promise<ReplaceResult>;
   updatePublication(id: string, fields: Partial<Pick<Publication, 'status' | 'publicId' | 'lifespan' | 'expiresAt' | 'publishedAt'>>): Promise<Publication | null>;
   deletePublication(id: string, mediaIdsToDelete: string[]): Promise<void>;
   createMedia(m: MediaAsset): Promise<void>;
@@ -77,7 +77,7 @@ export class MemoryStore implements Store {
     }
     return out;
   }
-  async replacePublication(ownerId: string, id: string, data: { title: string; description: string | null; templateId?: string | null; blocks: Block[]; version: number }): Promise<ReplaceResult> {
+  async replacePublication(ownerId: string, id: string, data: { title: string; description: string | null; templateId?: TemplateId | null; blocks: Block[]; version: number }): Promise<ReplaceResult> {
     const p = this.publications.get(id);
     if (!p || p.ownerId !== ownerId || p.status === 'deleted') return { kind: 'not_found' };
     if (p.status === 'revoked') return { kind: 'gone' };

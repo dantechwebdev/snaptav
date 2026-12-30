@@ -11,6 +11,7 @@ import { PublicationRenderer } from '../components/PublicationRenderer';
 import { TextEditor } from '../components/TextEditor';
 import { AudioBlockEditor, ImageBlockEditor, VideoBlockEditor, type PendingReporter } from '../components/MediaEditors';
 import { PAGE_TEMPLATES } from '../lib/templates';
+import type { TemplateId } from '../types';
 
 const BLOCK_META: { type: BlockType; icon: string; label: string; hint: string }[] = [
   { type: 'text', icon: '✎', label: 'Text', hint: 'Headings, paragraphs, lists, quotes' },
@@ -44,6 +45,7 @@ function sanitizeBlocks(blocks: Block[]): Block[] {
       const c = block.content as ImageContent;
       content = {
         layout: c.layout,
+        ...(c.role === 'profile' ? { role: 'profile' as const } : {}),
         images: c.images
           .filter((im) => im.assetId)
           .map((im) => ({
@@ -80,7 +82,7 @@ export function EditorPage({ id }: { id: string }) {
   const [pub, setPub] = useState<Publication | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [templateId, setTemplateId] = useState('blank');
+  const [templateId, setTemplateId] = useState<TemplateId>('blank');
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('saved');
@@ -95,6 +97,9 @@ export function EditorPage({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
   const [pendingKeys, setPendingKeys] = useState<ReadonlySet<string>>(new Set());
   const [dragId, setDragId] = useState<string | null>(null);
+  const templatesBtnRef = useRef<HTMLButtonElement>(null);
+  const templatesDialogRef = useRef<HTMLDivElement>(null);
+  const templatesCloseRef = useRef<HTMLButtonElement>(null);
 
   const versionRef = useRef(0);
   const changeCounter = useRef(0);
@@ -112,7 +117,7 @@ export function EditorPage({ id }: { id: string }) {
       setPub(publication);
       setTitle(publication.title ?? '');
       setDescription(publication.description ?? '');
-      setTemplateId(publication.templateId ?? 'blank');
+      setTemplateId((publication.templateId ?? 'blank') as TemplateId);
       setBlocks([...(publication.blocks ?? [])].sort((a, b) => a.position - b.position));
       versionRef.current = publication.version;
       changeCounter.current = 0;
@@ -125,6 +130,28 @@ export function EditorPage({ id }: { id: string }) {
   }, [id]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // Template dialog: initial focus, Escape to close, Tab trap, focus restore.
+  useEffect(() => {
+    if (!templatesOpen) return;
+    templatesCloseRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setTemplatesOpen(false); return; }
+      if (e.key !== 'Tab' || !templatesDialogRef.current) return;
+      const focusable = [...templatesDialogRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      )];
+      if (!focusable.length) return;
+      const first = focusable[0]; const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      templatesBtnRef.current?.focus();
+    };
+  }, [templatesOpen]);
 
   const save = useCallback(async (): Promise<boolean> => {
     if (saveStateRef.current === 'conflict') return false;
@@ -200,15 +227,34 @@ export function EditorPage({ id }: { id: string }) {
     setChooserOpen(false);
   };
 
-  const applyTemplate = (templateId: string) => {
-    const template = PAGE_TEMPLATES.find((item) => item.id === templateId);
+  const isLivePublished = pub?.status === 'published' && !!pub.publicId;
+
+  const applyTemplate = (id: TemplateId) => {
+    // Removing template styling never touches content and is always safe.
+    if (id === 'blank') {
+      if (templateId !== 'blank') { setTemplateId('blank'); markDirty(); }
+      setTemplatesOpen(false);
+      return;
+    }
+    const template = PAGE_TEMPLATES.find((item) => item.id === id);
     if (!template) return;
-    if (blocks.length && !window.confirm('Replace the current blocks with this template? Your current content will be removed.')) return;
-    const nextBlocks = template.blocks();
+    // Autosave would push placeholder sample content straight to the live link.
+    if (isLivePublished) {
+      window.alert(
+        'This page is live, so a template cannot be applied here — autosave would replace your published page with sample content. ' +
+        'Revoke the link first, or create a new publication and apply the template there.',
+      );
+      return;
+    }
+    const hasContent = blocks.length > 0 || title.trim() !== '' || description.trim() !== '';
+    if (hasContent && !window.confirm(
+      'Replace the current title, description and blocks with this template? Your current content will be removed.',
+    )) return;
     setTitle(template.title);
     setDescription(template.subtitle);
     setTemplateId(template.id);
-    setBlocks(nextBlocks);
+    setBlocks(template.blocks());
+    setPendingKeys(new Set()); // uploads belonged to the replaced blocks
     setChooserOpen(false);
     setTemplatesOpen(false);
     markDirty();
@@ -405,7 +451,7 @@ export function EditorPage({ id }: { id: string }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl px-4 py-6 pb-20">
+      <main className={`editor-canvas mx-auto w-full max-w-3xl px-4 py-6 pb-20${templateId !== 'blank' ? ` snaptav-template snaptav-template-${templateId}` : ''}`}>
         {saveState === 'conflict' && (
           <div role="alert" className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950">
             <p className="font-medium text-amber-900 dark:text-amber-200">This publication was changed in another tab or device.</p>
@@ -470,10 +516,14 @@ export function EditorPage({ id }: { id: string }) {
         <div className="mt-8 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal-200 bg-teal-50 p-4 dark:border-teal-900 dark:bg-teal-950">
             <div>
-              <p className="font-semibold text-teal-950 dark:text-teal-100">Start from a template</p>
+              <p className="font-semibold text-teal-950 dark:text-teal-100">
+                {templateId === 'blank'
+                  ? 'Start from a template'
+                  : `Template: ${PAGE_TEMPLATES.find((t) => t.id === templateId)?.name ?? templateId}`}
+              </p>
               <p className="text-sm text-teal-800 dark:text-teal-200">CVs, articles, portfolios and invitations. All sample content is editable.</p>
             </div>
-            <button type="button" onClick={() => setTemplatesOpen(true)} className={ghostBtn}>Browse templates</button>
+            <button ref={templatesBtnRef} type="button" onClick={() => setTemplatesOpen(true)} className={ghostBtn}>Browse templates</button>
           </div>
           {blocks.map((block, index) => {
             const meta = BLOCK_META.find((m) => m.type === block.type);
@@ -589,26 +639,65 @@ export function EditorPage({ id }: { id: string }) {
       </main>
 
       {templatesOpen && (
-        <div role="dialog" aria-modal="true" aria-labelledby="templates-heading" className="fixed inset-0 z-40 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
+        <div ref={templatesDialogRef} role="dialog" aria-modal="true" aria-labelledby="templates-heading" className="fixed inset-0 z-40 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
           <div className="sticky top-0 border-b border-neutral-200 bg-white/95 backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/95">
             <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <h2 id="templates-heading" className="font-semibold text-neutral-900 dark:text-white">Choose a starting design</h2>
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">These are editable starting points, not locked layouts.</p>
               </div>
-              <button type="button" onClick={() => setTemplatesOpen(false)} className={ghostBtn}>Close</button>
+              <button ref={templatesCloseRef} type="button" onClick={() => setTemplatesOpen(false)} className={ghostBtn}>Close</button>
             </div>
           </div>
-          <div className="mx-auto grid w-full max-w-3xl gap-4 px-4 py-6 sm:grid-cols-2">
-            {PAGE_TEMPLATES.map((template) => (
-              <article key={template.id} className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-                <div className="text-3xl" aria-hidden="true">{template.icon}</div>
-                <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-teal-700 dark:text-teal-300">{template.category}</p>
-                <h3 className="mt-1 text-lg font-semibold text-neutral-900 dark:text-white">{template.name}</h3>
-                <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-300">{template.description}</p>
-                <button type="button" onClick={() => applyTemplate(template.id)} className={primaryBtn + ' mt-4 w-full'}>Use this template</button>
+          <div className="mx-auto w-full max-w-3xl px-4 py-6">
+            {isLivePublished && (
+              <p role="alert" className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                This page is live. Applying a template here would replace your published page with sample
+                content, so it is disabled — revoke the link first, or start a new publication from a
+                template. Removing template styling below is still safe and does not change your content.
+              </p>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <article className={`rounded-2xl border bg-white p-5 dark:bg-neutral-900 ${templateId === 'blank' ? 'border-teal-600 ring-2 ring-teal-600/40 dark:border-teal-400' : 'border-neutral-200 dark:border-neutral-800'}`}>
+                <div className="text-3xl" aria-hidden="true">⬜</div>
+                <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-teal-700 dark:text-teal-300">None</p>
+                <h3 className="mt-1 text-lg font-semibold text-neutral-900 dark:text-white">Blank</h3>
+                <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-300">
+                  No template styling. Choosing this keeps all your current content exactly as it is.
+                </p>
+                <button
+                  type="button"
+                  aria-pressed={templateId === 'blank'}
+                  onClick={() => applyTemplate('blank')}
+                  className={primaryBtn + ' mt-4 w-full'}
+                >
+                  {templateId === 'blank' ? '✓ Current design' : 'Remove template styling'}
+                </button>
               </article>
-            ))}
+              {PAGE_TEMPLATES.map((template) => {
+                const selected = templateId === template.id;
+                return (
+                  <article
+                    key={template.id}
+                    className={`rounded-2xl border bg-white p-5 dark:bg-neutral-900 ${selected ? 'border-teal-600 ring-2 ring-teal-600/40 dark:border-teal-400' : 'border-neutral-200 dark:border-neutral-800'}`}
+                  >
+                    <div className="text-3xl" aria-hidden="true">{template.icon}</div>
+                    <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-teal-700 dark:text-teal-300">{template.category}</p>
+                    <h3 className="mt-1 text-lg font-semibold text-neutral-900 dark:text-white">{template.name}</h3>
+                    <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-300">{template.description}</p>
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      disabled={isLivePublished}
+                      onClick={() => applyTemplate(template.id)}
+                      className={primaryBtn + ' mt-4 w-full disabled:cursor-not-allowed disabled:opacity-50'}
+                    >
+                      {selected ? '✓ Current template — reapply' : 'Use this template'}
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
@@ -618,7 +707,7 @@ export function EditorPage({ id }: { id: string }) {
           <div className="sticky top-0 border-b border-neutral-200 bg-white/95 backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/95">
             <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 px-4 py-3">
               <span className="font-semibold text-neutral-900 dark:text-white">Preview</span>
-              <span className="text-sm text-neutral-500 dark:text-neutral-400">Exactly what recipients see</span>
+              <span className="text-sm text-neutral-500 dark:text-neutral-400">How recipients will see it (empty blocks show placeholders here only)</span>
               <div className="ml-auto flex items-center gap-2">
                 <ThemeControl compact />
                 <button type="button" onClick={() => setPreviewOpen(false)} className={primaryBtn}>Back to editing</button>

@@ -12,7 +12,7 @@ import type { Storage } from './storage.js';
 import {
   sanitizeBlocks, referencedAssets, blockHasContent, validateUpload, sanitizeFilename,
   generatePublicId, computeExpiry, isLive, isExpired, sha256, escapeHtml, slugify, dedupeFilenames,
-  type Block, type Lifespan,
+  TEMPLATE_IDS, type Block, type Lifespan, type TemplateId,
 } from './logic.js';
 
 export interface Mailer { sendReset(email: string, token: string, link: string): Promise<void> }
@@ -273,9 +273,11 @@ export function createApp(opts: AppOptions) {
 
   router.post('/publications', requireAuth, wrap(async (req, res) => {
     const title = typeof req.body?.title === 'string' ? req.body.title.slice(0, 300) : '';
+    const templateParsed = z.enum(TEMPLATE_IDS).optional().safeParse(req.body?.templateId);
+    if (!templateParsed.success) return err(res, 400, 'Invalid templateId');
     const now = new Date().toISOString();
     const p: Publication = {
-      id: crypto.randomUUID(), ownerId: uid(req), publicId: null, title, description: null, templateId: 'blank',
+      id: crypto.randomUUID(), ownerId: uid(req), publicId: null, title, description: null, templateId: templateParsed.data ?? 'blank',
       status: 'draft', lifespan: null, expiresAt: null, publishedAt: null, version: 1, createdAt: now, updatedAt: now,
     };
     await store.createPublication(p);
@@ -294,7 +296,8 @@ export function createApp(opts: AppOptions) {
     const parsed = z.object({
       title: z.string().max(300).default(''),
       description: z.string().max(2000).nullable().optional(),
-      templateId: z.enum(['blank', 'cv-professional', 'cv-modern', 'article', 'project-showcase', 'event-invitation']).default('blank'),
+      // Optional: omitting templateId preserves the stored value (older clients must not reset it).
+      templateId: z.enum(TEMPLATE_IDS).optional(),
       blocks: z.array(z.any()).max(200),
       version: z.number().int().min(1),
     }).safeParse(req.body);

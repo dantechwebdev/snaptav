@@ -1,6 +1,6 @@
 import pg from 'pg';
 import type { Store, User, Publication, MediaAsset, PasswordReset, ReplaceResult } from './store.js';
-import type { Block } from './logic.js';
+import type { Block, TemplateId } from './logic.js';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS password_resets (
 const iso = (v: any): string | null => (v ? new Date(v).toISOString() : null);
 const mapUser = (r: any): User => ({ id: r.id, email: r.email, name: r.name, passwordHash: r.password_hash, createdAt: iso(r.created_at)! });
 const mapPub = (r: any): Publication => ({
-  id: r.id, ownerId: r.owner_id, publicId: r.public_id, title: r.title, description: r.description, templateId: r.template_id ?? 'blank',
+  id: r.id, ownerId: r.owner_id, publicId: r.public_id, title: r.title, description: r.description, templateId: (r.template_id ?? 'blank') as TemplateId,
   status: r.status, lifespan: r.lifespan, expiresAt: iso(r.expires_at), publishedAt: iso(r.published_at),
   version: r.version, createdAt: iso(r.created_at)!, updatedAt: iso(r.updated_at)!,
 });
@@ -104,7 +104,7 @@ export class PgStore implements Store {
       WHERE p.owner_id=$1 AND p.id<>$2 AND p.status<>'deleted'`, [ownerId, excludeId]);
     return r.rows.map(mapBlock);
   }
-  async replacePublication(ownerId: string, id: string, data: { title: string; description: string | null; templateId?: string | null; blocks: Block[]; version: number }): Promise<ReplaceResult> {
+  async replacePublication(ownerId: string, id: string, data: { title: string; description: string | null; templateId?: TemplateId | null; blocks: Block[]; version: number }): Promise<ReplaceResult> {
     await this.ensureSchema();
     const client = await this.pool.connect();
     try {
@@ -115,8 +115,8 @@ export class PgStore implements Store {
       if (row.status === 'revoked') { await client.query('ROLLBACK'); return { kind: 'gone' }; }
       if (row.version !== data.version) { await client.query('ROLLBACK'); return { kind: 'conflict', currentVersion: row.version }; }
       const upd = await client.query(
-        'UPDATE publications SET title=$1, description=$2, template_id=$3, version=version+1, updated_at=now() WHERE id=$4 RETURNING *',
-        [data.title, data.description, data.templateId ?? 'blank', id]);
+        'UPDATE publications SET title=$1, description=$2, template_id=COALESCE($3, template_id), version=version+1, updated_at=now() WHERE id=$4 RETURNING *',
+        [data.title, data.description, data.templateId ?? null, id]);
       await client.query('DELETE FROM blocks WHERE publication_id=$1', [id]);
       for (const b of data.blocks) {
         await client.query('INSERT INTO blocks(id,publication_id,type,position,content) VALUES($1,$2,$3,$4,$5)',

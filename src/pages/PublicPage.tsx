@@ -39,14 +39,25 @@ export function PublicPage({ publicId }: { publicId: string }) {
     return () => { cancelled = true; document.title = 'SnaPTAV'; };
   }, [publicId]);
 
+  // Force lazy images to load before printing so the PDF is not missing photos.
+  const printPage = async () => {
+    const imgs = [...document.querySelectorAll<HTMLImageElement>('.public-page main img')];
+    imgs.forEach((img) => { img.loading = 'eager'; });
+    await Promise.race([
+      Promise.all(imgs.map((img) => img.decode().catch(() => undefined))),
+      new Promise((r) => setTimeout(r, 2000)),
+    ]);
+    window.print();
+  };
+
   return (
     <div className="public-page flex min-h-screen flex-col bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-50">
-      <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-4">
+      <header className="print-hide mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-4">
         <Link to="/" className="text-lg font-bold tracking-tight" aria-label="SnaPTAV home">
           Sna<span className="text-teal-700 dark:text-teal-400">PTAV</span>
         </Link>
-        <div className="flex items-center gap-2">
-          {state.kind === 'ok' && <button type="button" onClick={() => window.print()} className={primaryBtn}>Print / Save PDF</button>}
+        <div className="flex flex-wrap items-center gap-2">
+          {state.kind === 'ok' && <button type="button" onClick={() => void printPage()} className={primaryBtn}>Print / Save PDF</button>}
           <ThemeControl compact />
         </div>
       </header>
@@ -65,7 +76,7 @@ export function PublicPage({ publicId }: { publicId: string }) {
               blocks={state.blocks}
               zipUrlFor={(blockId) => `/api/public/${encodeURIComponent(publicId)}/blocks/${encodeURIComponent(blockId)}/zip`}
             />
-            <p className="mt-10 text-sm text-neutral-500 dark:text-neutral-400">
+            <p className="print-hide mt-10 text-sm text-neutral-500 dark:text-neutral-400">
               {state.publication.publishedAt && <>Published {formatDate(state.publication.publishedAt)}. </>}
               {state.publication.expiresAt
                 ? <>This link expires {formatDate(state.publication.expiresAt)} — download anything you want to keep.</>
@@ -100,7 +111,7 @@ export function PublicPage({ publicId }: { publicId: string }) {
         )}
       </main>
 
-      <footer className="border-t border-neutral-200 py-6 text-center text-sm text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
+      <footer className="print-hide border-t border-neutral-200 py-6 text-center text-sm text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
         Made with{' '}
         <Link to="/" className="font-semibold text-teal-700 hover:underline dark:text-teal-300">SnaPTAV</Link>
         {' · '}
