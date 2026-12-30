@@ -10,6 +10,7 @@ import { dangerBtn, errorBox, ghostBtn, inputCls, labelCls, primaryBtn } from '.
 import { PublicationRenderer } from '../components/PublicationRenderer';
 import { TextEditor } from '../components/TextEditor';
 import { AudioBlockEditor, ImageBlockEditor, VideoBlockEditor, type PendingReporter } from '../components/MediaEditors';
+import { PAGE_TEMPLATES } from '../lib/templates';
 
 const BLOCK_META: { type: BlockType; icon: string; label: string; hint: string }[] = [
   { type: 'text', icon: '✎', label: 'Text', hint: 'Headings, paragraphs, lists, quotes' },
@@ -83,6 +84,7 @@ export function EditorPage({ id }: { id: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [chooserOpen, setChooserOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [lifespan, setLifespan] = useState<Lifespan>('7d');
@@ -194,6 +196,19 @@ export function EditorPage({ id }: { id: string }) {
   const addBlock = (type: BlockType) => {
     updateBlocks([...blocks, emptyBlock(type, blocks.length)]);
     setChooserOpen(false);
+  };
+
+  const applyTemplate = (templateId: string) => {
+    const template = PAGE_TEMPLATES.find((item) => item.id === templateId);
+    if (!template) return;
+    if (blocks.length && !window.confirm('Replace the current blocks with this template? Your current content will be removed.')) return;
+    const nextBlocks = template.blocks();
+    setTitle(template.title);
+    setDescription(template.subtitle);
+    setBlocks(nextBlocks);
+    setChooserOpen(false);
+    setTemplatesOpen(false);
+    markDirty();
   };
 
   const moveBlock = (index: number, dir: -1 | 1) => {
@@ -450,6 +465,13 @@ export function EditorPage({ id }: { id: string }) {
         </div>
 
         <div className="mt-8 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal-200 bg-teal-50 p-4 dark:border-teal-900 dark:bg-teal-950">
+            <div>
+              <p className="font-semibold text-teal-950 dark:text-teal-100">Start from a template</p>
+              <p className="text-sm text-teal-800 dark:text-teal-200">CVs, articles, portfolios and invitations. All sample content is editable.</p>
+            </div>
+            <button type="button" onClick={() => setTemplatesOpen(true)} className={ghostBtn}>Browse templates</button>
+          </div>
           {blocks.map((block, index) => {
             const meta = BLOCK_META.find((m) => m.type === block.type);
             const smallBtn =
