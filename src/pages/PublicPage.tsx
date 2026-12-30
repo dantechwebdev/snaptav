@@ -40,7 +40,7 @@ export function PublicPage({ publicId }: { publicId: string }) {
   }, [publicId]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-50">
+    <div className="public-page flex min-h-screen flex-col bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-50">
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-4">
         <Link to="/" className="text-lg font-bold tracking-tight" aria-label="SnaPTAV home">
           Sna<span className="text-teal-700 dark:text-teal-400">PTAV</span>
