@@ -585,6 +585,31 @@ export function EditorPage({ id }: { id: string }) {
         )}
       </main>
 
+      {templatesOpen && (
+        <div role="dialog" aria-modal="true" aria-labelledby="templates-heading" className="fixed inset-0 z-40 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
+          <div className="sticky top-0 border-b border-neutral-200 bg-white/95 backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/95">
+            <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <h2 id="templates-heading" className="font-semibold text-neutral-900 dark:text-white">Choose a starting design</h2>
+                <p className="text-sm text-neutral-500 dark:text-neutral-400">These are editable starting points, not locked layouts.</p>
+              </div>
+              <button type="button" onClick={() => setTemplatesOpen(false)} className={ghostBtn}>Close</button>
+            </div>
+          </div>
+          <div className="mx-auto grid w-full max-w-3xl gap-4 px-4 py-6 sm:grid-cols-2">
+            {PAGE_TEMPLATES.map((template) => (
+              <article key={template.id} className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
+                <div className="text-3xl" aria-hidden="true">{template.icon}</div>
+                <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-teal-700 dark:text-teal-300">{template.category}</p>
+                <h3 className="mt-1 text-lg font-semibold text-neutral-900 dark:text-white">{template.name}</h3>
+                <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-300">{template.description}</p>
+                <button type="button" onClick={() => applyTemplate(template.id)} className={primaryBtn + ' mt-4 w-full'}>Use this template</button>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+
       {previewOpen && (
         <div role="dialog" aria-modal="true" aria-label="Preview" className="fixed inset-0 z-40 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
           <div className="sticky top-0 border-b border-neutral-200 bg-white/95 backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/95">
