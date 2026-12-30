@@ -100,3 +100,92 @@ input[type="range"] { accent-color: #0f766e; min-height: 2rem; cursor: pointer; 
     text-decoration: none !important;
   }
 }
+
+
+/* Publication template composition styles. The same renderer is used in preview and on the public URL. */
+.snaptav-template-cv-professional,
+.snaptav-template-cv-modern {
+  max-width: 48rem;
+  margin-inline: auto;
+}
+.snaptav-template-cv-professional > header,
+.snaptav-template-cv-modern > header {
+  border-bottom: 2px solid #0f766e;
+  padding-bottom: 1.25rem;
+  margin-bottom: 2rem;
+}
+.snaptav-template-cv-professional > header h1,
+.snaptav-template-cv-modern > header h1 {
+  color: #0f766e;
+  letter-spacing: -0.035em;
+}
+.snaptav-template-cv-professional h2,
+.snaptav-template-cv-modern h2 {
+  border-bottom: 1px solid #cbd5e1;
+  padding-bottom: 0.35rem;
+  color: #115e59;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  font-size: 1.05rem;
+}
+.snaptav-template-cv-professional > div.space-y-8 > div:first-child img,
+.snaptav-template-cv-modern > div.space-y-8 > div:first-child img {
+  width: 9rem;
+  height: 9rem;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.snaptav-template-cv-professional > div.space-y-8,
+.snaptav-template-cv-modern > div.space-y-8 {
+  gap: 1.5rem;
+}
+.snaptav-template-cv-modern > header h1 {
+  color: #4338ca;
+}
+.snaptav-template-cv-modern > header {
+  border-bottom-color: #6366f1;
+}
+.snaptav-template-cv-modern h2 {
+  color: #4338ca;
+  border-bottom-color: #c7d2fe;
+}
+.snaptav-template-article > header {
+  margin-bottom: 2.5rem;
+}
+.snaptav-template-article > header h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2.25rem, 6vw, 3.5rem);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+.snaptav-template-article > header p {
+  font-size: 1.15rem;
+  color: #64748b;
+}
+.snaptav-template-project-showcase > header h1 {
+  color: #0f766e;
+  letter-spacing: -0.035em;
+}
+.snaptav-template-event-invitation {
+  text-align: center;
+}
+.snaptav-template-event-invitation > header {
+  border: 1px solid #f0abfc;
+  border-radius: 1.5rem;
+  padding: 2rem 1rem;
+  background: #fdf4ff;
+}
+.snaptav-template-event-invitation > header h1 {
+  color: #86198f;
+}
+
+@media print {
+  .snaptav-template-event-invitation > header {
+    background: #fff !important;
+    border-color: #d1d5db;
+  }
+  .snaptav-template-cv-professional h2,
+  .snaptav-template-cv-modern h2 {
+    border-bottom-color: #9ca3af;
+  }
+}
