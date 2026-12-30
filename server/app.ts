@@ -143,8 +143,8 @@ export function createApp(opts: AppOptions) {
     res.json({ ok: true, db, storageConfigured: storage.configured });
   }));
 
-  router.get('/index', wrap(async (req, res) => {
-    const publicId = typeof req.query.__og === 'string' ? req.query.__og : null;
+  const ogHandler = wrap(async (req, res) => {
+    const publicId = (typeof req.params.publicId === 'string' && req.params.publicId) || (typeof req.query.__og === 'string' ? req.query.__og : null);
     const host = req.get('host') || '';
     const base = opts.appUrl || `https://${host}`;
     let title = 'SnaPTAV';
@@ -196,7 +196,9 @@ export function createApp(opts: AppOptions) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
     res.send(html);
-  }));
+  });
+  router.get('/index', ogHandler);
+  router.get('/p/:publicId', ogHandler);
 
   // ---------- Auth ----------
   const emailSchema = z.string().trim().toLowerCase().email().max(254);
