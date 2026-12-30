@@ -80,6 +80,7 @@ export function EditorPage({ id }: { id: string }) {
   const [pub, setPub] = useState<Publication | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [templateId, setTemplateId] = useState('blank');
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('saved');
@@ -99,8 +100,8 @@ export function EditorPage({ id }: { id: string }) {
   const changeCounter = useRef(0);
   const savedCounter = useRef(0);
   const timerRef = useRef<number | null>(null);
-  const stateRef = useRef({ title, description, blocks });
-  stateRef.current = { title, description, blocks };
+  const stateRef = useRef({ title, description, templateId, blocks });
+  stateRef.current = { title, description, templateId, blocks };
   const saveStateRef = useRef(saveState);
   saveStateRef.current = saveState;
 
@@ -111,6 +112,7 @@ export function EditorPage({ id }: { id: string }) {
       setPub(publication);
       setTitle(publication.title ?? '');
       setDescription(publication.description ?? '');
+      setTemplateId(publication.templateId ?? 'blank');
       setBlocks([...(publication.blocks ?? [])].sort((a, b) => a.position - b.position));
       versionRef.current = publication.version;
       changeCounter.current = 0;
@@ -128,12 +130,12 @@ export function EditorPage({ id }: { id: string }) {
     if (saveStateRef.current === 'conflict') return false;
     if (changeCounter.current === savedCounter.current) return true;
     const counterAtStart = changeCounter.current;
-    const { title: t, description: d, blocks: b } = stateRef.current;
+    const { title: t, description: d, templateId: template, blocks: b } = stateRef.current;
     setSaveState('saving');
     try {
       const { publication } = await api<{ publication: Publication }>(`/api/publications/${id}`, {
         method: 'PUT',
-        body: JSON.stringify({ title: t, description: d, blocks: sanitizeBlocks(b), version: versionRef.current }),
+        body: JSON.stringify({ title: t, description: d, templateId: template, blocks: sanitizeBlocks(b), version: versionRef.current }),
       });
       versionRef.current = publication.version;
       savedCounter.current = counterAtStart;
@@ -205,6 +207,7 @@ export function EditorPage({ id }: { id: string }) {
     const nextBlocks = template.blocks();
     setTitle(template.title);
     setDescription(template.subtitle);
+    setTemplateId(template.id);
     setBlocks(nextBlocks);
     setChooserOpen(false);
     setTemplatesOpen(false);
@@ -629,6 +632,7 @@ export function EditorPage({ id }: { id: string }) {
               blocks={blocks}
               zipUrlFor={zipUrlFor}
               showEmpty
+              templateId={templateId}
             />
           </div>
         </div>
