@@ -45,7 +45,10 @@ export function PublicPage({ publicId }: { publicId: string }) {
         <Link to="/" className="text-lg font-bold tracking-tight" aria-label="SnaPTAV home">
           Sna<span className="text-teal-700 dark:text-teal-400">PTAV</span>
         </Link>
-        <ThemeControl compact />
+        <div className="flex items-center gap-2">
+          {state.kind === 'ok' && <button type="button" onClick={() => window.print()} className={primaryBtn}>Print / Save PDF</button>}
+          <ThemeControl compact />
+        </div>
       </header>
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-12">
