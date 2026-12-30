@@ -1,7 +1,7 @@
 import type { Align, Span, TextNode } from '../types';
 
 export function isSafeHref(href: string): boolean {
-  return /^(https?:|mailto:)/i.test(href.trim());
+  return /^(https?:|mailto:|tel:)/i.test(href.trim());
 }
 
 function escapeHtml(s: string): string {

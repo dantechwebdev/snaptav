@@ -11,6 +11,9 @@ images, a whole gallery as ZIP, audio, video).
 
 ## Features
 
+- **Template starts** — optional starter compositions for professional CVs, modern profiles, editorial articles, project showcases and event invitations. Templates seed normal editable per-section text/image blocks (CVs include a profile-photo block and mailto/tel contact links) and save the chosen template ID with the publication; choosing Blank removes styling without touching content, and templates cannot be applied over a live published page. The public renderer, editor preview and editor canvas apply the same presentation, in light and dark themes. Creators can add any of the four content types, reorder, replace or remove sections, and publish through the existing publication pipeline.
+- **Recipient print / PDF** — public pages include a print action that opens the browser print dialog; recipients can choose “Save as PDF”. Print styles hide only site chrome and media/download controls — the publication header, profile photo and gallery images print, carousels unwrap, and link URLs are shown.
+
 - **Editor** — title, bordered *+ Add content*, Preview, Appearance
   (System/Light/Dark, persisted locally, never forced on recipients), Publish.
   Every block supports edit, reorder (drag + accessible up/down), duplicate,

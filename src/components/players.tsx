@@ -78,7 +78,7 @@ function Controls({
 }) {
   const { playing, time, duration, volume, speed, toggle, seek, changeVolume, changeSpeed } = state;
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <div className="player-controls print-hide flex flex-wrap items-center gap-x-2 gap-y-1">
       <button type="button" onClick={toggle} aria-label={playing ? `Pause ${label}` : `Play ${label}`} className={`${btn} bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500`}>
         {playing ? '❚❚' : '▶'}
       </button>

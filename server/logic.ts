@@ -4,6 +4,8 @@ export type Lifespan = '1h' | '24h' | '3d' | '7d' | '30d' | 'permanent';
 export type BlockType = 'text' | 'image' | 'audio' | 'video';
 export type PubStatus = 'draft' | 'published' | 'revoked' | 'deleted';
 export type Category = 'image' | 'audio' | 'video';
+export const TEMPLATE_IDS = ['blank', 'cv-professional', 'cv-modern', 'article', 'project-showcase', 'event-invitation'] as const;
+export type TemplateId = (typeof TEMPLATE_IDS)[number];
 export type MediaKind = 'original' | 'derivative' | 'thumbnail' | 'poster' | 'cover';
 
 export interface Block { id: string; type: BlockType; position: number; content: any }
@@ -91,7 +93,7 @@ function sanitizeSpan(v: any): any | null {
   if (typeof v.href === 'string' && v.href.length <= 2048) {
     try {
       const u = new URL(v.href);
-      if (['http:', 'https:', 'mailto:'].includes(u.protocol)) span.href = v.href;
+      if (['http:', 'https:', 'mailto:', 'tel:'].includes(u.protocol)) span.href = v.href;
     } catch { /* strip */ }
   }
   return span;
@@ -123,7 +125,7 @@ function sanitizeImageContent(c: any): any {
       const f = str(i.filename, 255); if (f !== undefined) out.filename = f;
       return out;
     });
-  return { layout, images };
+  return c?.role === 'profile' ? { layout, role: 'profile', images } : { layout, images };
 }
 function sanitizeAvContent(c: any, extraKey: 'coverAssetId' | 'posterAssetId'): any {
   const out: any = {};

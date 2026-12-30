@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AudioContent, Block, ImageContent, ImageItem, Span, TextContent, TextNode, VideoContent } from '../types';
+import type { AudioContent, Block, ImageContent, ImageItem, Span, TemplateId, TextContent, TextNode, VideoContent } from '../types';
 import { isSafeHref, nodesAreEmpty } from '../lib/text';
 import { AudioPlayer, VideoPlayer } from './players';
 
@@ -109,7 +109,7 @@ function Lightbox({
       role="dialog"
       aria-modal="true"
       aria-label={`Image ${index + 1} of ${images.length}${image.caption ? `: ${image.caption}` : ''}`}
-      className="fixed inset-0 z-50 flex flex-col bg-black/95 p-4"
+      className="print-hide fixed inset-0 z-50 flex flex-col bg-black/95 p-4"
       onClick={onClose}
     >
       <div className="flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
@@ -156,6 +156,26 @@ function ImageBlock({ content, zipUrl }: { content: ImageContent; zipUrl?: strin
   const images = content.images.filter((im) => im.viewUrl);
   if (!images.length) return null;
 
+  // Profile portrait (CV templates): centred, no download/ZIP/lightbox chrome.
+  if (content.role === 'profile') {
+    const image = images[0];
+    return (
+      <figure className="profile-photo">
+        <img
+          src={image.viewUrl}
+          alt={image.description || image.caption || 'Profile photo'}
+          className="profile-photo-img"
+        />
+        {(image.caption || image.description) && (
+          <figcaption className="mt-2 text-center text-sm text-neutral-600 dark:text-neutral-300">
+            {image.caption && <span className="block font-medium text-neutral-800 dark:text-neutral-100">{image.caption}</span>}
+            {image.description && <span className="block">{image.description}</span>}
+          </figcaption>
+        )}
+      </figure>
+    );
+  }
+
   const scrollBy = (dir: 1 | -1) => {
     const el = scrollerRef.current;
     if (el) el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: 'smooth' });
@@ -167,7 +187,7 @@ function ImageBlock({ content, zipUrl }: { content: ImageContent; zipUrl?: strin
         type="button"
         onClick={() => setLightbox(i)}
         aria-label={`View image ${i + 1} of ${images.length}${image.caption ? `: ${image.caption}` : ''} full size`}
-        className="block w-full overflow-hidden rounded-xl"
+        className="image-view-button block w-full overflow-hidden rounded-xl"
       >
         <img
           src={image.viewUrl}
@@ -186,7 +206,7 @@ function ImageBlock({ content, zipUrl }: { content: ImageContent; zipUrl?: strin
             href={image.downloadUrl || image.viewUrl}
             download={image.filename}
             aria-label={`Download image ${i + 1}${image.filename ? ` (${image.filename})` : ''} original`}
-            className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-neutral-300 px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+            className="print-hide inline-flex min-h-10 shrink-0 items-center rounded-full border border-neutral-300 px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
           >
             ↓ Download
           </a>
@@ -207,7 +227,7 @@ function ImageBlock({ content, zipUrl }: { content: ImageContent; zipUrl?: strin
       )}
       {content.layout === 'carousel' && (
         <div>
-          <div ref={scrollerRef} className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1">
+          <div ref={scrollerRef} className="carousel-track no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1">
             {images.map((im, i) => (
               <div key={`${im.assetId}-${i}`} className="w-[85%] shrink-0 snap-center sm:w-[70%]">
                 {figure(im, i, 'aspect-[4/3] w-full object-cover')}
@@ -215,7 +235,7 @@ function ImageBlock({ content, zipUrl }: { content: ImageContent; zipUrl?: strin
             ))}
           </div>
           {images.length > 1 && (
-            <div className="mt-2 flex justify-center gap-2">
+            <div className="print-hide mt-2 flex justify-center gap-2">
               <button type="button" onClick={() => scrollBy(-1)} aria-label="Scroll images back" className="inline-flex min-h-11 items-center rounded-full border border-neutral-300 px-4 text-sm font-medium dark:border-neutral-700">
                 ← Prev
               </button>
@@ -231,7 +251,7 @@ function ImageBlock({ content, zipUrl }: { content: ImageContent; zipUrl?: strin
           <a
             href={zipUrl}
             download
-            className="inline-flex min-h-11 items-center rounded-full bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
+            className="print-hide inline-flex min-h-11 items-center rounded-full bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
           >
             ↓ Download all images (ZIP)
           </a>
@@ -253,22 +273,23 @@ export interface RendererProps {
   /** In editor preview, show placeholders for empty media blocks. */
   showEmpty?: boolean;
   hideHeader?: boolean;
+  templateId?: TemplateId | null;
 }
 
 /** The single renderer shared by the public page and the editor preview. */
-export function PublicationRenderer({ title, description, blocks, zipUrlFor, showEmpty, hideHeader }: RendererProps) {
+export function PublicationRenderer({ title, description, blocks, zipUrlFor, showEmpty, hideHeader, templateId }: RendererProps) {
   const sorted = [...blocks].sort((a, b) => a.position - b.position);
   return (
-    <article>
+    <article className={templateId && templateId !== 'blank' ? 'snaptav-template snaptav-template-' + templateId : undefined} data-template={templateId ?? 'blank'}>
       {!hideHeader && (
-        <header className="mb-6">
+        <header className="pub-header mb-6">
           <h1 className="text-3xl font-bold leading-tight text-neutral-900 dark:text-white sm:text-4xl">
             {title || 'Untitled'}
           </h1>
           {description && <p className="mt-2 text-lg text-neutral-600 dark:text-neutral-300">{description}</p>}
         </header>
       )}
-      <div className="space-y-8">
+      <div className="pub-blocks space-y-8">
         {sorted.map((block) => {
           switch (block.type) {
             case 'text':
