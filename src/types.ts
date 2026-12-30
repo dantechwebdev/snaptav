@@ -66,6 +66,7 @@ export interface Block {
 }
 
 export interface Publication {
+  templateId?: string | null;
   id: string;
   title: string;
   description?: string | null;
@@ -81,6 +82,7 @@ export interface Publication {
 }
 
 export interface PublicPublication {
+  templateId?: string | null;
   title: string;
   description?: string | null;
   publishedAt?: string | null;
