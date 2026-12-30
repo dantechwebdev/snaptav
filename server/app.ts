@@ -73,7 +73,7 @@ export function createApp(opts: AppOptions) {
 
   function serializePub(p: Publication, blocks?: Block[]) {
     const out: any = {
-      id: p.id, title: p.title, description: p.description,
+      id: p.id, title: p.title, description: p.description, templateId: p.templateId ?? 'blank',
       status: isExpired(p) ? 'expired' : p.status,
       publicId: p.publicId, lifespan: p.lifespan, expiresAt: p.expiresAt,
       publishedAt: p.publishedAt, createdAt: p.createdAt, updatedAt: p.updatedAt, version: p.version,
@@ -275,7 +275,7 @@ export function createApp(opts: AppOptions) {
     const title = typeof req.body?.title === 'string' ? req.body.title.slice(0, 300) : '';
     const now = new Date().toISOString();
     const p: Publication = {
-      id: crypto.randomUUID(), ownerId: uid(req), publicId: null, title, description: null,
+      id: crypto.randomUUID(), ownerId: uid(req), publicId: null, title, description: null, templateId: 'blank',
       status: 'draft', lifespan: null, expiresAt: null, publishedAt: null, version: 1, createdAt: now, updatedAt: now,
     };
     await store.createPublication(p);
@@ -294,6 +294,7 @@ export function createApp(opts: AppOptions) {
     const parsed = z.object({
       title: z.string().max(300).default(''),
       description: z.string().max(2000).nullable().optional(),
+      templateId: z.enum(['blank', 'cv-professional', 'cv-modern', 'article', 'project-showcase', 'event-invitation']).default('blank'),
       blocks: z.array(z.any()).max(200),
       version: z.number().int().min(1),
     }).safeParse(req.body);
@@ -314,7 +315,7 @@ export function createApp(opts: AppOptions) {
       }
     }
     const result = await store.replacePublication(uid(req), p.id, {
-      title: parsed.data.title, description: parsed.data.description ?? null,
+      title: parsed.data.title, description: parsed.data.description ?? null, templateId: parsed.data.templateId,
       blocks: sanitized.blocks, version: parsed.data.version,
     });
     if (result.kind === 'conflict') return err(res, 409, 'This publication was changed elsewhere', { currentVersion: result.currentVersion });
@@ -453,7 +454,7 @@ export function createApp(opts: AppOptions) {
     const blocks = await resolveBlocks(await store.getBlocks(p.id), 'public', p.publicId!);
     res.json({
       publication: {
-        title: p.title, description: p.description, publishedAt: p.publishedAt,
+        title: p.title, description: p.description, templateId: p.templateId ?? 'blank', publishedAt: p.publishedAt,
         expiresAt: p.expiresAt, publicId: p.publicId,
       },
       blocks,
